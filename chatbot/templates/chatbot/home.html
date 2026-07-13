@@ -1,0 +1,96 @@
+{% extends "chatbot/base.html" %}
+{% block title %}Cache & Answer — turn any document into an instant chatbot{% endblock %}
+
+{% block content %}
+<section class="wrap" style="padding: 76px 28px 40px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center;">
+  <div>
+    <div class="eyebrow">Document → cache → widget, in one pass</div>
+    <h1 class="h-xl" style="margin: 18px 0 20px;">Every question answered<br>once. Free after that.</h1>
+    <p class="lede">Upload a PDF, a Word doc, or a URL. We index it, pre-answer the twenty
+    questions people actually ask, and hand you a script tag. Most visitor questions
+    get served straight from cache — the model only runs on the ones nobody's asked yet.</p>
+    <div style="display:flex; gap:14px; margin-top:32px;">
+      <a href="{% url 'upload-page' %}" class="btn btn-primary">Ingest a document →</a>
+      <a href="{% url 'dashboard' %}" class="btn btn-ghost">View your chatbots</a>
+    </div>
+  </div>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-head"><span>live cache activity</span><span class="mono">doc_9f2a1c</span></div>
+    <div class="ticker-body" id="tickerBody"></div>
+  </div>
+</section>
+
+<section class="wrap" style="padding: 60px 28px;">
+  <div class="eyebrow">How it works</div>
+  <h2 class="h-lg" style="margin: 14px 0 32px;">Three passes, done before your first visitor arrives</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="num">01 — Ingest</div>
+      <h3>Read the source</h3>
+      <p>PDF, DOCX, or a URL. Text is extracted, chunked, and embedded with Gemini,
+      then written into your vector store of choice.</p>
+    </div>
+    <div class="step">
+      <div class="num">02 — Pre-warm</div>
+      <h3>Answer the obvious ones first</h3>
+      <p>We generate the ~20 questions a visitor is most likely to ask, answer each one
+      for real, and cache the question, its embedding, and the answer in Redis.</p>
+    </div>
+    <div class="step">
+      <div class="num">03 — Embed</div>
+      <h3>One script tag</h3>
+      <p>Paste it before <code>&lt;/body&gt;</code>. A chat bubble appears; every question
+      checks cache first, and only falls through to the model when nothing matches.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" style="padding: 20px 28px 90px;">
+  <div class="card" style="display:grid; grid-template-columns: repeat(4,1fr); gap: 28px;">
+    <div>
+      <div class="eyebrow">Exact match</div>
+      <p style="color:var(--text-muted); font-size:14px; margin:10px 0 0;">Normalized-string lookup, first — an instant free hit for a repeated question.</p>
+    </div>
+    <div>
+      <div class="eyebrow">Semantic match</div>
+      <p style="color:var(--text-muted); font-size:14px; margin:10px 0 0;">Cosine similarity against every cached embedding for that document — catches the reworded version.</p>
+    </div>
+    <div>
+      <div class="eyebrow">Hit counting</div>
+      <p style="color:var(--text-muted); font-size:14px; margin:10px 0 0;">Every hit increments a per-question counter — tells you what's actually worth keeping warm.</p>
+    </div>
+    <div>
+      <div class="eyebrow">Suggestions</div>
+      <p style="color:var(--text-muted); font-size:14px; margin:10px 0 0;">Two clickable follow-up questions, ranked by hit count, so visitors tap instead of typing.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Purely decorative — illustrates the exact/semantic/LLM routing described above.
+const events = [
+  { q: "What are your check-in hours?", tag: "hit", label: "exact cache · 4ms" },
+  { q: "Do you allow pets in rooms?", tag: "hit", label: "semantic cache · 61ms" },
+  { q: "Is airport pickup available?", tag: "cost", label: "model call · 1.2s" },
+  { q: "Cancellation policy for group bookings?", tag: "cost", label: "model call · 1.4s" },
+  { q: "What time is checkout?", tag: "hit", label: "exact cache · 3ms" },
+  { q: "Can I get a late checkout?", tag: "hit", label: "semantic cache · 58ms" },
+];
+
+const body = document.getElementById("tickerBody");
+function renderRow(e, delay) {
+  const row = document.createElement("div");
+  row.className = "ticker-row";
+  row.style.animationDelay = delay + "s";
+  row.innerHTML = `<span class="dot ${e.tag === 'hit' ? 'dot-hit' : 'dot-cost'}"></span>
+    <span class="q">${e.q}</span>
+    <span class="tag ${e.tag === 'hit' ? 'tag-hit' : 'tag-cost'}">${e.label}</span>`;
+  body.appendChild(row);
+}
+events.forEach((e, i) => renderRow(e, i * 1.5));
+events.forEach((e, i) => renderRow(e, (events.length + i) * 1.5)); // loop seamlessly
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "chatbot/base.html" %}
+{% block title %}Your chatbots — Cache & Answer{% endblock %}
+
+{% block content %}
+<section class="wrap" style="padding: 56px 28px 100px;">
+  <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 36px;">
+    <div>
+      <div class="eyebrow">Your chatbots</div>
+      <h1 class="h-lg" style="margin: 14px 0 0;">{{ documents|length }} source{{ documents|length|pluralize }} indexed</h1>
+    </div>
+    <a href="{% url 'upload-page' %}" class="btn btn-primary">+ Ingest another source</a>
+  </div>
+
+  {% if documents %}
+    {% for doc in documents %}
+    <div class="doc-card">
+      <div>
+        <div class="name">{{ doc.name }}</div>
+        <div class="id">{{ doc.document_id }}</div>
+      </div>
+      <div class="stat"><b>{{ doc.source_type|upper }}</b>source</div>
+      <div class="stat"><b>{{ doc.chunk_count }}</b>chunks</div>
+      <div class="stat"><b>{{ doc.hit_count }}</b>cache hits</div>
+      <div style="display:flex; align-items:center; gap:14px;">
+        {% if doc.faqs_ready %}
+          <span class="pill pill-ready"><span class="dot dot-hit"></span>ready</span>
+        {% else %}
+          <span class="pill pill-warming"><span class="dot dot-cost"></span>warming up</span>
+        {% endif %}
+        <button class="btn btn-ghost" style="padding:8px 14px; font-size:12.5px;" onclick="toggleCode('{{ doc.document_id }}')">embed code</button>
+      </div>
+    </div>
+    <div class="codeblock" id="code-{{ doc.document_id }}" style="display:none; margin: -4px 0 14px;">
+      <button class="copy-btn" onclick="copyCode('{{ doc.document_id }}')">copy</button>
+      <span>{{ doc.embed_code }}</span>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">
+      <p style="margin:0 0 16px;">Nothing indexed yet.</p>
+      <a href="{% url 'upload-page' %}" class="btn btn-primary">Ingest your first source →</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleCode(id) {
+  const el = document.getElementById("code-" + id);
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+function copyCode(id) {
+  const el = document.getElementById("code-" + id).querySelector("span");
+  navigator.clipboard.writeText(el.textContent);
+}
+</script>
+{% endblock %}

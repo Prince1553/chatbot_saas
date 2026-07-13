@@ -1,0 +1,157 @@
+{% extends "chatbot/base.html" %}
+{% block title %}Ingest a source — Cache & Answer{% endblock %}
+
+{% block content %}
+<section class="wrap" style="padding: 56px 28px 100px; max-width: 720px;">
+  <div class="eyebrow">New chatbot</div>
+  <h1 class="h-lg" style="margin: 14px 0 8px;">Give it something to read</h1>
+  <p class="lede" style="margin-bottom: 36px;">A file or a link — either works. This runs once per source.</p>
+
+  <div class="tabs">
+    <button class="tab active" data-mode="file">File (PDF / DOCX)</button>
+    <button class="tab" data-mode="url">Website URL</button>
+  </div>
+
+  <form id="ingestForm" class="card">
+    <div id="fileMode">
+      <label class="drop" id="dropZone" for="fileInput">
+        <div>Drop a PDF or DOCX here, or click to choose one</div>
+        <div class="filename" id="fileName"></div>
+      </label>
+      <input type="file" id="fileInput" name="file" accept=".pdf,.docx" style="display:none;">
+    </div>
+
+    <div id="urlMode" style="display:none;">
+      <input type="url" id="urlInput" placeholder="https://example.com/about" />
+    </div>
+
+    <div style="margin-top:20px; display:flex; justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary" id="submitBtn">Ingest source →</button>
+    </div>
+  </form>
+
+  <div class="pipeline" id="pipeline" style="display:none;">
+    <div class="pipeline-step" data-step="extract"><span class="spin"></span> Extracting text</div>
+    <div class="pipeline-step" data-step="embed"><span class="spin"></span> Embedding chunks with Gemini</div>
+    <div class="pipeline-step" data-step="index"><span class="spin"></span> Writing to the vector store</div>
+    <div class="pipeline-step" data-step="faq"><span class="spin"></span> Pre-warming 20 likely questions</div>
+  </div>
+
+  <div id="resultCard" style="display:none; margin-top: 28px;">
+    <div class="eyebrow" style="margin-bottom:14px;">Ready — paste this before &lt;/body&gt;</div>
+    <div class="codeblock" id="embedCode">
+      <button class="copy-btn" id="copyBtn">copy</button>
+      <span id="embedCodeText"></span>
+    </div>
+    <div style="margin-top:18px; display:flex; gap:12px;">
+      <a href="{% url 'dashboard' %}" class="btn btn-ghost">View in dashboard →</a>
+    </div>
+  </div>
+
+  <div id="errorBox" style="display:none; margin-top:20px; color: var(--accent-cost); font-family: var(--font-mono); font-size: 14px;"></div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const tabs = document.querySelectorAll(".tab");
+const fileMode = document.getElementById("fileMode");
+const urlMode = document.getElementById("urlMode");
+let mode = "file";
+
+tabs.forEach(tab => tab.addEventListener("click", () => {
+  tabs.forEach(t => t.classList.remove("active"));
+  tab.classList.add("active");
+  mode = tab.dataset.mode;
+  fileMode.style.display = mode === "file" ? "block" : "none";
+  urlMode.style.display = mode === "url" ? "block" : "none";
+}));
+
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+const fileNameEl = document.getElementById("fileName");
+
+fileInput.addEventListener("change", () => {
+  fileNameEl.textContent = fileInput.files[0] ? fileInput.files[0].name : "";
+});
+["dragover", "dragleave", "drop"].forEach(evt => {
+  dropZone.addEventListener(evt, (e) => {
+    e.preventDefault();
+    dropZone.classList.toggle("dragover", evt === "dragover");
+    if (evt === "drop" && e.dataTransfer.files[0]) {
+      fileInput.files = e.dataTransfer.files;
+      fileNameEl.textContent = e.dataTransfer.files[0].name;
+    }
+  });
+});
+
+const form = document.getElementById("ingestForm");
+const pipeline = document.getElementById("pipeline");
+const resultCard = document.getElementById("resultCard");
+const errorBox = document.getElementById("errorBox");
+const submitBtn = document.getElementById("submitBtn");
+
+function setStepState(name, state) {
+  const el = pipeline.querySelector(`[data-step="${name}"]`);
+  el.classList.remove("active", "done");
+  if (state) el.classList.add(state);
+}
+
+async function playPipelineAnimation() {
+  const steps = ["extract", "embed", "index", "faq"];
+  for (const s of steps) {
+    setStepState(s, "active");
+    await new Promise(r => setTimeout(r, 550));
+    setStepState(s, "done");
+  }
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  errorBox.style.display = "none";
+  resultCard.style.display = "none";
+  submitBtn.disabled = true;
+  pipeline.style.display = "flex";
+  pipeline.style.flexDirection = "column";
+
+  const animationDone = playPipelineAnimation();
+
+  try {
+    const formData = new FormData();
+    if (mode === "file") {
+      if (!fileInput.files[0]) throw new Error("Choose a PDF or DOCX file first.");
+      formData.append("file", fileInput.files[0]);
+    } else {
+      const url = document.getElementById("urlInput").value.trim();
+      if (!url) throw new Error("Paste a URL first.");
+      formData.append("url", url);
+    }
+
+    const res = await fetch("/api/ingest/", { method: "POST", body: formData });
+    const data = await res.json();
+    await animationDone;
+
+    if (!res.ok || data.status === "error") {
+      throw new Error(data.detail || "Something went wrong while ingesting this source.");
+    }
+
+    document.getElementById("embedCodeText").textContent = data.embed_code;
+    resultCard.style.display = "block";
+  } catch (err) {
+    await animationDone;
+    errorBox.textContent = err.message;
+    errorBox.style.display = "block";
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+document.getElementById("copyBtn").addEventListener("click", () => {
+  const text = document.getElementById("embedCodeText").textContent;
+  navigator.clipboard.writeText(text);
+  const btn = document.getElementById("copyBtn");
+  btn.textContent = "copied";
+  setTimeout(() => btn.textContent = "copy", 1500);
+});
+</script>
+{% endblock %}

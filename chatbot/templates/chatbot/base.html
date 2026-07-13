@@ -1,0 +1,35 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Cache & Answer{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'chatbot/css/site.css' %}">
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a href="{% url 'home' %}" class="brand"><span class="brand-dot"></span>cache&amp;answer</a>
+    <div class="nav-links">
+      <a href="{% url 'home' %}" class="{% if active == 'home' %}active{% endif %}">Overview</a>
+      <a href="{% url 'upload-page' %}" class="{% if active == 'upload' %}active{% endif %}">New chatbot</a>
+      <a href="{% url 'dashboard' %}" class="{% if active == 'dashboard' %}active{% endif %}">Your chatbots</a>
+      <a href="{% url 'upload-page' %}" class="nav-cta">+ Ingest a source</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+  {% block content %}{% endblock %}
+</main>
+
+<footer>
+  <div class="wrap">Django · Redis · Gemini embeddings · ChromaDB — self-hosted, one script tag to embed.</div>
+</footer>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

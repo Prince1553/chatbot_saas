@@ -1,0 +1,14 @@
+Django>=5.0
+django-cors-headers>=4.3
+redis>=5.0
+numpy>=1.26                   # cosine similarity math for the sqlite backend + Redis semantic cache
+elasticsearch>=8.13
+pinecone-client>=4.1          # optional, only if VECTOR_BACKEND=pinecone
+chromadb>=0.5.0               # optional, only if VECTOR_BACKEND=chromadb — see README for a Windows caveat
+google-genai>=0.5.0           # Gemini embeddings + Gemini chat
+python-docx>=1.1.0
+pypdf>=4.2.0
+python-dotenv>=1.0
+tqdm>=4.66
+gunicorn>=22.0
+celery>=5.4                   # optional, for background FAQ pre-generation
